@@ -1,126 +1,61 @@
-# hubspot-pandadoc-values-card
+# quickbooks-hubspot-sync
 
-HubSpot CRM UI extension card for displaying related PandaDoc document values directly on HubSpot **Deal** records (called “Job” in this portal).
+Backend shell for a QuickBooks + HubSpot integration. The app will eventually create QuickBooks customers and QuickBooks jobs from HubSpot records.
 
-## What this does
+## Current status
 
-On a Deal/Job record, the card:
-- Reads the current record `hs_object_id` (native Deal ID).
-- Calls a HubSpot serverless function (secure backend).
-- Serverless function calls PandaDoc native API.
-- Finds matching PandaDoc documents by Deal ID-first matching.
-- Returns normalized document rows and summary totals.
+This repository currently contains only the initial Node.js / Express backend shell. It does not implement QuickBooks, HubSpot, or Firestore business logic yet.
 
-## Data contract returned by backend
+## Runtime
 
-```json
-{
-  "documents": [
-    {
-      "id": "string",
-      "name": "string",
-      "status": "string",
-      "value": 0,
-      "currency": "string | null",
-      "createdAt": "string | null",
-      "createdBy": "string | null",
-      "url": "string | null"
-    }
-  ],
-  "totals": {
-    "draft": 0,
-    "sentViewed": 0,
-    "completedSigned": 0,
-    "overall": 0
-  }
-}
-```
+- Node.js 20
+- Express
+- ES modules
+- Cloud Run-compatible port binding using `process.env.PORT || 8080`
 
-## PandaDoc `Document.Value` notes
+## How to run locally
 
-For most PandaDoc accounts, document monetary total is returned as `value` on document list/detail payloads.
-The serverless function treats `value` as the primary source and includes fallback reads for account payload variants:
-- `pricing.grand_total`
-- `pricing.totals.grand_total`
+1. Install dependencies:
 
-If none exist, `value` is returned as `null`.
+   ```bash
+   npm install
+   ```
 
-## Matching logic (Deal ID first)
+2. Copy the example environment file if you need local overrides:
 
-The backend tries these in order:
-1. `metadata.hubspot_deal_id == {dealId}`
-2. `metadata.hs_object_id == {dealId}`
-3. `tag == hubspot-deal-{dealId}`
-4. Fallback only: text query `q={dealId}`
+   ```bash
+   cp .env.example .env
+   ```
 
-> Recommendation: store native HubSpot Deal ID in PandaDoc metadata when creating documents, so matching is deterministic.
+3. Start the server:
 
-## Security model
+   ```bash
+   npm start
+   ```
 
-- PandaDoc API key is read from `PANDADOC_API_KEY` server secret.
-- No PandaDoc API requests are made from the browser.
-- API key is never logged or returned to client.
-- Integration is read-only.
+4. Open one of the shell endpoints:
 
-## Files changed
+   ```bash
+   curl http://localhost:8080/
+   curl http://localhost:8080/health
+   ```
 
-- `hsproject.json`
-- `src/app/cards/PandaDocDocumentValuesCard.jsx`
-- `src/app/functions/getPandaDocDocuments.js`
-- `.env.example`
-- `README.md`
+## Configuration
 
-## HubSpot app scopes required
+`.env.example` lists placeholder variable names only. Do not commit a real `.env` file.
 
-Minimum recommended scopes:
-- `crm.objects.deals.read`
-- `crm.schemas.deals.read` (optional but useful for object metadata)
+Real secrets must never be committed, including:
 
-For deploying UI extension/serverless in your developer app, ensure platform/project deployment permissions are granted in HubSpot developer account.
+- QuickBooks credentials
+- HubSpot tokens
+- Firebase service account JSON
+- Any other production secret values
 
-## PandaDoc credentials setup
+## HubSpot Deal / Job naming reminder
 
-1. In PandaDoc, generate an API key with document read access.
-2. In HubSpot project secrets, set:
-   - `PANDADOC_API_KEY`
-3. Do not put this key in frontend environment variables.
+In the DOS HubSpot portal, the UI displays records as “Jobs,” but they are native HubSpot Deal records technically. Build HubSpot code and API calls against native Deal terminology, not a custom Job object:
 
-## Environment variables
-
-- `PANDADOC_API_KEY` (required)
-
-See `.env.example` for placeholder.
-
-## Local test instructions
-
-1. Install dependencies for HubSpot projects CLI + UI extensions runtime.
-2. Authenticate CLI with your HubSpot developer account.
-3. Set secret:
-   - `hs secrets add PANDADOC_API_KEY`
-4. Run project dev mode:
-   - `hs project dev`
-5. Open a Deal record in portal and add/view the card.
-
-Validate states:
-- Loading state appears initially.
-- Error state appears if PandaDoc API is unreachable.
-- “No PandaDoc documents found.” when no matches.
-- Document links open PandaDoc.
-- Totals render as USD.
-
-## Deployment instructions
-
-1. Configure secret in target account:
-   - `hs secrets add PANDADOC_API_KEY`
-2. Deploy project:
-   - `hs project upload`
-   - `hs project deploy`
-3. Add the CRM card to Deal record right sidebar/tab in HubSpot UI.
-
-## Limitations / caveats
-
-- Metadata/tag matching is strongly preferred because broad `q` search in PandaDoc can be slower and less deterministic.
-- PandaDoc search filters can vary by account and API version behavior; metadata-based matching should be validated in your tenant.
-- If historical documents lack Deal metadata, fallback text query may over/under-match.
-- Currency is currently formatted as USD in UI per requirement; mixed-currency docs are not converted.
-- Some PandaDoc docs may not expose owner fields consistently; `createdBy` can be null.
+- HubSpot object type: `deals`
+- Record ID: `hs_object_id`
+- Job/Deal name property: `dealname`
+- Job/Deal stage property: `dealstage`

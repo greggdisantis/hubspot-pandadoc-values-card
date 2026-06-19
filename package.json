@@ -1,0 +1,17 @@
+{
+  "name": "quickbooks-hubspot-sync",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.3",
+    "firebase-admin": "^12.7.0"
+  },
+  "engines": {
+    "node": "20.x"
+  }
+}
